@@ -1,20 +1,50 @@
 package com.example.login_signup_app.ui.login
 
-import androidx.lifecycle.*
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.LiveData
+import com.example.login_signup_app.LoginApp
 import com.example.login_signup_app.data.repository.UserRepository
 import kotlinx.coroutines.launch
-import androidx.lifecycle.ViewModel
-
 
 class LoginViewModel(private val repository: UserRepository) : ViewModel() {
 
     private val _loginResult = MutableLiveData<Boolean>()
     val loginResult: LiveData<Boolean> get() = _loginResult
 
+    private val _isLoading = MutableLiveData<Boolean>()
+    val isLoading: LiveData<Boolean> get() = _isLoading
+
+    private val _errorMessage = MutableLiveData<String>()
+    val errorMessage: LiveData<String> get() = _errorMessage
+
     fun login(email: String, password: String) {
+        _isLoading.value = true
         viewModelScope.launch {
-            val user = repository.login(email, password)
-            _loginResult.postValue(user != null)
+            try {
+                val user = repository.login(email, password)
+                _loginResult.postValue(user != null)
+                if (user == null) {
+                    _errorMessage.postValue("Invalid email or password")
+                }
+            } catch (e: Exception) {
+                _errorMessage.postValue("Login failed: ${e.message}")
+            } finally {
+                _isLoading.postValue(false)
+            }
+        }
+    }
+
+    companion object {
+        fun createFactory(application: LoginApp): ViewModelProvider.Factory {
+            return object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                    return LoginViewModel(application.userRepository) as T
+                }
+            }
         }
     }
 }
