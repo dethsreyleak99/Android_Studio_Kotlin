@@ -9,7 +9,10 @@ import com.example.login_signup_app.LoginApp
 import com.example.login_signup_app.data.repository.UserRepository
 import kotlinx.coroutines.launch
 
-class LoginViewModel(private val repository: UserRepository) : ViewModel() {
+class LoginViewModel(
+    private val repository: UserRepository,
+    private val app: LoginApp
+) : ViewModel() {
 
     private val _loginResult = MutableLiveData<Boolean>()
     val loginResult: LiveData<Boolean> get() = _loginResult
@@ -20,17 +23,22 @@ class LoginViewModel(private val repository: UserRepository) : ViewModel() {
     private val _errorMessage = MutableLiveData<String>()
     val errorMessage: LiveData<String> get() = _errorMessage
 
-    fun login(email: String, password: String) {
+    fun login(email: String, password: String, rememberMe: Boolean = false) {
         _isLoading.value = true
         viewModelScope.launch {
             try {
                 val user = repository.login(email, password)
-                _loginResult.postValue(user != null)
-                if (user == null) {
+                if (user != null) {
+                    // Save user session
+                    app.sessionManager.saveUserSession(user, rememberMe)
+                    _loginResult.postValue(true)
+                } else {
                     _errorMessage.postValue("Invalid email or password")
+                    _loginResult.postValue(false)
                 }
             } catch (e: Exception) {
                 _errorMessage.postValue("Login failed: ${e.message}")
+                _loginResult.postValue(false)
             } finally {
                 _isLoading.postValue(false)
             }
@@ -42,7 +50,7 @@ class LoginViewModel(private val repository: UserRepository) : ViewModel() {
             return object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                    return LoginViewModel(application.userRepository) as T
+                    return LoginViewModel(application.userRepository, application) as T
                 }
             }
         }
